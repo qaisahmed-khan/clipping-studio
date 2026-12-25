@@ -1,5 +1,7 @@
 # Clipping Studio
 
+**[Download ClippingStudio.exe for Windows x64](https://github.com/qaisahmed-khan/clipping-studio/raw/refs/heads/main/ClippingStudio.exe)** · [SHA-256 checksum](ClippingStudio.exe.sha256)
+
 Turn gaming videos and recent Twitch clips into captioned **1080 × 1920 Shorts** on a Windows PC. Clipping Studio looks for a stable facecam, puts it above gameplay and times the captions to the finished edit. Speech recognition and face detection run locally.
 
 **Start without an account.** Paste a YouTube video in **Video** mode and leave **Save locally** selected. Sign in to Twitch for discovery or connect a YouTube channel if you want to publish.
@@ -17,6 +19,14 @@ Turn gaming videos and recent Twitch clips into captioned **1080 × 1920 Shorts*
 The desktop interface processes recorded material. A hunt can wait for new clips when it runs out of suitable results. Use **Stop** to end it. The editor skips footage without a stable facecam or usable audio. Smaller crops can be upscaled. Review captions and camera framing before posting.
 
 ## Run on Windows
+
+Download **ClippingStudio.exe** and double-click it on Windows 10 or 11 (64-bit, Intel or AMD). The first launch downloads about 1 GB of dependencies, checks their hashes and opens the desktop app. Keep the executable and double-click it again for subsequent launches. No separate Python or FFmpeg setup is needed.
+
+The launcher is unsigned. If Windows blocks it, use the source instructions below and leave your security settings enabled. To verify the download, run `Get-FileHash .\ClippingStudio.exe -Algorithm SHA256` in PowerShell and compare the result with the checksum above.
+
+The launcher stores the app, settings and clips under `%LOCALAPPDATA%\ClippingStudio`. Paste `%LOCALAPPDATA%\ClippingStudio\output clips` in File Explorer to find exports. The launcher uses its own settings and accounts, separate from a source checkout.
+
+### Run from source
 
 1. Install 64-bit [Python 3.12](https://www.python.org/downloads/windows/) and a [Windows FFmpeg build](https://ffmpeg.org/download.html) with FFprobe, libx264 and libass. Put both executables on PATH or in a local `tools` folder.
 2. Clone or extract this project into a writable folder. Open **Setup Clipper.cmd**. Setup creates a virtual environment, checks pinned Python wheel hashes and downloads the small multilingual Whisper model on first use.
@@ -40,6 +50,8 @@ Each export has a folder in `output clips/` with the MP4, cover, SRT, post text,
 Local settings, source downloads, logs, clip history, tokens and the publishing database are private runtime files. Keep them out of Git. Read [Security and privacy](SECURITY.md) for storage details and [third-party notices](THIRD_PARTY.md) for asset credits.
 
 ## Development
+
+To rebuild the Windows launcher, run `py -3.12 windows\build.py` from the repository root on Windows with the .NET Framework 4.8 compiler. This also regenerates the checksum. The launcher embeds only the files listed in [build.py](windows/build.py). Review [Launcher.cs](windows/Launcher.cs) and [install.py](windows/install.py) for the first-run downloads. Run `ClippingStudio.exe --check` in a separate writable folder to test installation under `installer-test` without opening the desktop.
 
 Run these commands from PowerShell after setup.
 

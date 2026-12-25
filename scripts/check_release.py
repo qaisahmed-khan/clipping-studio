@@ -1,11 +1,15 @@
 """Check staged file names and common credential patterns without printing secrets."""
+import hashlib
+import io
 import json
 import re
 import subprocess
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_BINARY = {
+    "ClippingStudio.exe",
     "assets/Inter.ttf", "assets/clipping.ico", "assets/clipping.png",
     "assets/face_detection_yunet_2023mar.onnx", "docs/studio.png",
 }
@@ -23,6 +27,28 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT)
 
 
+def check_launcher(data):
+    digest = hashlib.sha256(data).hexdigest()
+    if git("show", ":ClippingStudio.exe.sha256").decode().split() != [digest, "ClippingStudio.exe"]:
+        raise SystemExit("Incorrect launcher checksum")
+    expected = {"install.py": "windows/install.py", "default_settings.json": "build_resources/default_settings.json"}
+    for path in git("ls-files").decode().splitlines():
+        if (path in {"desktop_entry.py", "requirements-lock.txt"}
+                or path.startswith("assets/")
+                or (path.startswith("clipper/") and path.endswith(".py") and path != "clipper/tools.py")):
+            expected[path] = path
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if sorted(archive.namelist()) != sorted(expected):
+            raise SystemExit("Unexpected launcher contents")
+        for item, path in expected.items():
+            source = git("show", ":" + path)
+            if archive.getinfo(item).file_size != len(source) or archive.read(item) != source:
+                raise SystemExit("Rebuild the launcher to include changes to " + path)
+    if any(re.search(pattern, data.replace(b"\\0", b"")) for pattern in SECRETS):
+        raise SystemExit("Review Windows launcher strings for private data")
+    print(f"Verified the launcher checksum and {len(expected)} embedded files against the Git index.")
+
+
 def main():
     files = git("ls-files", "-s", "-z").split(b"\0")
     failures = []
@@ -36,6 +62,8 @@ def main():
             failures.append(name)
             continue
         data = git("cat-file", "blob", attrs.split()[1].decode("ascii"))
+        if name == "ClippingStudio.exe":
+            check_launcher(data)
         if name not in ALLOWED_BINARY:
             try:
                 data.decode("utf8")
